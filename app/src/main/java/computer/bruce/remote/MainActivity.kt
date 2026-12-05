@@ -151,6 +151,7 @@ class MainActivity : Activity(), BruceBle.Listener {
         logScroll = null
         window.statusBarColor = bg
         window.navigationBarColor = bg
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val root = vertical().apply { setBackgroundColor(bg); setPadding(dp(18), dp(10), dp(18), dp(8)) }
         setContentView(root)
         val header = horizontal()
@@ -159,7 +160,8 @@ class MainActivity : Activity(), BruceBle.Listener {
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             letterSpacing = 0.18f
         })
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(brand, if (landscape) LinearLayout.LayoutParams(-2, -2)
+            else LinearLayout.LayoutParams(0, -2, 1f))
         connect = button(getString(if (ble.ready) R.string.disconnect else R.string.connect), true) {
             if (state in listOf(BruceBle.State.READY, BruceBle.State.CONNECTING, BruceBle.State.DISCOVERING)) {
                 stopMirror()
@@ -167,7 +169,6 @@ class MainActivity : Activity(), BruceBle.Listener {
                 ui.postDelayed({ ble.disconnect() }, 180)
             } else requestScan()
         }
-        header.addView(connect)
         root.addView(header)
         status = label(stateLabel(), 12f, muted).apply { setPadding(0, dp(8), 0, dp(6)) }
         root.addView(status)
@@ -179,7 +180,7 @@ class MainActivity : Activity(), BruceBle.Listener {
         root.addView(errorView)
         body = vertical()
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f))
-        val nav = horizontal().apply { setPadding(0, dp(8), 0, 0) }
+        val nav = horizontal().apply { if (!landscape) setPadding(0, dp(8), 0, 0) }
         listOf(R.string.tab_remote, R.string.tab_terminal, R.string.tab_device).forEachIndexed { index, text ->
             nav.addView(button(getString(text), selectedTab == index) {
                 if (selectedTab != index) {
@@ -192,12 +193,21 @@ class MainActivity : Activity(), BruceBle.Listener {
                 if (index > 0) marginStart = dp(8)
             })
         }
-        root.addView(nav)
+        if (landscape) {
+            header.addView(nav, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                marginStart = dp(12)
+                marginEnd = dp(8)
+            })
+        } else {
+            root.addView(nav)
+        }
+        header.addView(connect)
         when (selectedTab) { 0 -> buildRemote(); 1 -> buildTerminal(); else -> buildDevice() }
     }
 
     private fun buildRemote() {
         val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val compactPortrait = !landscape && resources.configuration.screenHeightDp < 540
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val content = if (landscape) horizontal() else vertical()
         scroll.addView(content)
@@ -219,11 +229,19 @@ class MainActivity : Activity(), BruceBle.Listener {
             addView(mirror, android.widget.FrameLayout.LayoutParams(-1, -1))
         }
         val currentFrame = frame
-        body.post {
+        body.addOnLayoutChangeListener { view, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top == oldBottom - oldTop) return@addOnLayoutChangeListener
             // Reserve room for the action row and, in portrait, the D-pad below it.
-            val reserved = if (landscape) 78 else 302
-            currentFrame?.heightLimit = (body.height - dp(reserved)).coerceAtLeast(dp(60))
-            currentFrame?.requestLayout()
+            val reserved = when {
+                landscape -> 78
+                compactPortrait -> 248
+                else -> 310
+            }
+            val limit = (bottom - top - dp(reserved)).coerceAtLeast(dp(if (landscape) 32 else 72))
+            view.post {
+                currentFrame?.heightLimit = limit
+                currentFrame?.requestLayout()
+            }
         }
         chassis.addView(frame, LinearLayout.LayoutParams(-1, -2))
         display.addView(chassis)
@@ -245,7 +263,8 @@ class MainActivity : Activity(), BruceBle.Listener {
         else content.addView(display, LinearLayout.LayoutParams(-1, -2))
         val controls = vertical().apply {
             gravity = Gravity.CENTER
-            setPadding(if (landscape) dp(16) else 0, dp(if (landscape) 6 else 14), 0, dp(if (landscape) 4 else 8))
+            if (landscape) setPadding(dp(10), 0, 0, 0)
+            else setPadding(0, dp(if (compactPortrait) 8 else 14), 0, dp(if (compactPortrait) 4 else 8))
         }
         val grid = android.widget.GridLayout(this).apply { columnCount = 3; rowCount = 3 }
         val keys = listOf(
@@ -266,14 +285,22 @@ class MainActivity : Activity(), BruceBle.Listener {
             grid.addView(needsConnection(key), android.widget.GridLayout.LayoutParams().apply {
                 rowSpec = android.widget.GridLayout.spec(position.first)
                 columnSpec = android.widget.GridLayout.spec(position.second)
-                width = dp(if (landscape) 44 else 64)
+                width = dp(when {
+                    landscape -> 40
+                    compactPortrait -> 48
+                    else -> 64
+                })
                 height = width
-                val margin = dp(if (landscape) 2 else 3)
+                val margin = dp(when {
+                    landscape -> 1
+                    compactPortrait -> 2
+                    else -> 3
+                })
                 setMargins(margin, margin, margin, margin)
             })
         }
         controls.addView(grid, LinearLayout.LayoutParams(-2, -2).apply { gravity = Gravity.CENTER })
-        content.addView(controls, LinearLayout.LayoutParams(if (landscape) dp(218) else -1, -2))
+        content.addView(controls, LinearLayout.LayoutParams(if (landscape) dp(150) else -1, -2))
     }
 
     private fun press(nav: Nav, long: Boolean) {
