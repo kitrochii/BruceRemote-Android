@@ -1,0 +1,18 @@
+Bruce Remote for Android
+
+Independent Android port based on:
+https://github.com/BruceDevices/App-IOS
+Reference commit: 96b7fdd16437b58c3bfeabea33c8c403a11b851b
+
+Original project: Bruce Remote — iOS, by BruceDevices and contributors.
+Original license: GNU Affero General Public License version 3.
+
+The BLE UUIDs, command syntax, TFT packet decoder, rendering semantics and
+mirror lifecycle workarounds in this project are adapted from the original
+BruceRemote/Bluetooth/BLEManager.swift, BLEConstants.swift,
+BruceRemote/Protocol/BruceCommand.swift, TFTFrame.swift and
+BruceRemote/Views/TFTCanvas.swift.
+
+This Android implementation is distributed under AGPL-3.0-only.
+The full license is in LICENSE. Preserve this notice when redistributing.
+This project is not an official release of BruceDevices.
